@@ -13,9 +13,10 @@
 # T, P, x, v, u, h, s y calcula el resto: liquido comprimido, mezcla
 # saturada y vapor sobrecalentado (menos la region cercana al punto critico).
 #
-# PANTALLA: la consola de la fx-CG50 muestra unas 6 lineas y no deja subir
-# mientras espera un dato. Por eso todo sale en paginas de 5 lineas de
-# 21 caracteres como maximo: Enter = pagina siguiente, p = anterior.
+# PANTALLA: la consola de la fx-CG50 deja leer 7 lineas y no deja subir
+# mientras espera un dato. Por eso todo sale en paginas de 6 lineas (mas
+# la pregunta) de 21 caracteres como maximo: Enter = pagina siguiente,
+# p = anterior. Un dato no se separa de su linea "  = ..." al pasar pagina.
 # En los menus largos (sustancias, tablas), Enter = ver mas opciones.
 # AIRE HUMEDO: psicrometria (ASHRAE): T seca, phi, w, T humeda, T rocio, h.
 # REFRIGERANTES R-134a, R-22, R-717, R-12, R-502 y R-13: ecuaciones de
@@ -279,7 +280,7 @@ def resuelve(g, k):
 
 # ---------- PANTALLA Y ENTRADAS ----------
 ANCHO = 21     # caracteres por linea de la consola
-LINEAS = 5     # lineas por pagina (la consola muestra unas 6 con el prompt)
+LINEAS = 6     # lineas por pagina (la pantalla deja leer 7 con la pregunta)
 
 
 def lineas_de(texto):
@@ -311,6 +312,41 @@ def trozos(lineas, n):
     pags = []
     for i in range(0, len(lineas), n):
         pags.append(lineas[i:i + n])
+    return pags
+
+
+def en_paginas(lineas):
+    # Reparte lineas en paginas de LINEAS como maximo sin separar un dato
+    # de sus lineas de continuacion (las que empiezan por espacio, como
+    # "  = 25 C"). Una lista dentro de la lista (un aviso de varias lineas,
+    # otra solucion) tambien va entera en la misma pagina, y una lista
+    # vacia obliga a empezar pagina nueva.
+    bloques = []
+    for x in lineas:
+        if isinstance(x, list):
+            bloques.append(x)
+        elif x[:1] == " " and len(bloques) > 0:
+            bloques[-1] = bloques[-1] + [x]
+        else:
+            bloques.append([x])
+    pags = []
+    pag = []
+    for b in bloques:
+        if len(b) == 0:
+            if len(pag) > 0:
+                pags.append(pag)
+                pag = []
+            continue
+        if len(pag) + len(b) > LINEAS and len(pag) > 0:
+            pags.append(pag)
+            pag = []
+        pag = pag + b
+        while len(pag) > LINEAS:
+            # Un bloque mas largo que una pagina se parte
+            pags.append(pag[:LINEAS])
+            pag = pag[LINEAS:]
+    if len(pag) > 0:
+        pags.append(pag)
     return pags
 
 
@@ -661,7 +697,7 @@ def pide_valor(c, ut, up, etq=None):
 
 
 def elige():
-    # Menu de sustancias: 5 por pagina. Numero, o Enter para ver mas.
+    # Menu de sustancias: 6 por pagina. Numero, o Enter para ver mas.
     # "Refrigerantes" abre su propio menu (0 vuelve a la lista general)
     while True:
         g = GASES[elige_de([x[0] for x in GASES])]
@@ -817,10 +853,10 @@ def pags_gas(pt, up):
     if g[1][0][0] == "H2O":
         resto.append("Ref 0K, no A-4 a A-7")
     if T < 299.99 and g[1][0][0] in ("N2", "AR"):
-        resto = resto + lineas_de("OJO: T<300 K extrapolado")
+        resto.append(lineas_de("OJO: T<300 K extrapolado"))
     if g[3] != "":
-        resto = resto + lineas_de(g[3])
-    return [p1] + trozos(resto, LINEAS)
+        resto.append(lineas_de(g[3]))
+    return en_paginas(p1 + resto)
 
 
 # ---------- AGUA (IAPWS-IF97: regiones 1, 2, 4 y 5) ----------
@@ -1328,6 +1364,7 @@ def pags_agua(pt, up):
         for t2 in r[4]:
             bloque1.append("  %.6g K" % t2)
             bloque1.append("  = %.6g C" % (t2 - 273.15))
+        bloque1.append([])  # lo que sigue va en otra pagina, para no mezclarlo
     info = []
     if T <= 623.15:
         info.append("Psat = %.6g %s" % (psat(T) * 1000.0 / UP[up][1], UP[up][0]))
@@ -1345,7 +1382,7 @@ def pags_agua(pt, up):
                "hfg = %.6g" % (g[2] - f[2]), "hg = %.6g" % g[2],
                "sf = %.6g" % f[3], "sfg = %.6g" % (g[3] - f[3]),
                "sg = %.6g" % g[3]]
-    return [p1] + trozos(bloque1, LINEAS) + trozos(sat + info, LINEAS)
+    return en_paginas(p1 + bloque1 + sat + info)
 
 
 # ---------- AIRE HUMEDO (psicrometria, ASHRAE Fundamentals cap. 1) ----------
@@ -1545,8 +1582,8 @@ def pags_psi(pt):
           "ws(T) = %.5g g/kg" % (ws * 1000.0),
           "(h y v por kg as)"]
     if phi > 100.05:
-        p3 = p3 + lineas_de("OJO: phi>100, aire sobresaturado")
-    return [p1, p2] + trozos(p3, LINEAS)
+        p3.append(lineas_de("OJO: phi>100, aire sobresaturado"))
+    return en_paginas(p1 + p2 + p3)
 
 
 # Datos: ecuaciones de estado de Helmholtz (coeficientes de CoolProp 8.0.0):
@@ -2326,10 +2363,12 @@ def pags_ref(pt, up):
           "s = %.6g kJ/kgK%s" % (pr[3], marca(k, "s"))]
     if len(r) > 4:
         for t2, p2 in r[4]:
-            b1.append("Otra solucion:")
-            b1.append("T = %.6g K" % t2)
-            b1.append("  = %.6g C" % (t2 - 273.15))
-            b1.append("P = %.6g %s" % (p2 / UP[up][1], UP[up][0]))
+            # Las 4 lineas de cada solucion van juntas en la misma pagina
+            b1.append(["Otra solucion:",
+                       "T = %.6g K" % t2,
+                       "  = %.6g C" % (t2 - 273.15),
+                       "P = %.6g %s" % (p2 / UP[up][1], UP[up][0])])
+        b1.append([])       # lo que sigue va en otra pagina, para no mezclarlo
     info = []
     sat = []
     if T < F["Tc"] * 0.999:
@@ -2349,7 +2388,7 @@ def pags_ref(pt, up):
         Ts = r_tsat(F, P)
         info.append("Tsat = %.6g K" % Ts)
         info.append("     = %.6g C" % (Ts - 273.15))
-    return [p1] + trozos(b1, LINEAS) + trozos(sat + info, LINEAS)
+    return en_paginas(p1 + b1 + sat + info)
 
 
 # ---------- DATOS DEL CUADERNILLO: TABLAS 2 A 5 ----------
@@ -2431,7 +2470,7 @@ T4 = [
 
 
 def elige_de(nombres):
-    # Menu numerado de 5 en 5 (Enter = ver mas; tambien vale m).
+    # Menu numerado de LINEAS en LINEAS (Enter = ver mas; tambien vale m).
     # Devuelve el indice elegido
     pag = 0
     pre = ""
@@ -2468,7 +2507,7 @@ def tabla2(up):
         l.append("Zc = %.3f" % Zc)
     else:
         l.append("Sin punto critico")
-    return trozos(l, LINEAS)
+    return en_paginas(l)
 
 
 def tabla3(ut):
@@ -2511,10 +2550,13 @@ def tabla4():
         l = l + ["gf = - (no en tabla)", "s0 = - (no en tabla)"]
     else:
         l = l + ["gf = %d kJ/kmol" % gf, "s0 = %.2f kJ/kmolK" % s0]
-    l = l + ["M = %.5g kg/kmol" % M, "Por kg:", "hf = %.6g kJ/kg" % (hf / M)]
+    l = l + ["M = %.5g kg/kmol" % M]
+    # Los valores por kg van juntos, con su titulo, en la misma pagina
+    kg = ["Por kg:", "hf = %.6g kJ/kg" % (hf / M)]
     if gf is not None:
-        l = l + ["gf = %.6g kJ/kg" % (gf / M), "s0 = %.5g kJ/kgK" % (s0 / M)]
-    return trozos(l, LINEAS)
+        kg = kg + ["gf = %.6g kJ/kg" % (gf / M), "s0 = %.5g kJ/kgK" % (s0 / M)]
+    l.append(kg)
+    return en_paginas(l)
 
 
 # Tabla 5: composicion y poder calorifico de combustibles (tal como vienen
@@ -2788,7 +2830,7 @@ def linea_punto(pt, ut):
 
 
 def memoria(ut, up):
-    # Lista de puntos guardados (4 por pagina). Escribe un numero para ver
+    # Lista de puntos guardados (5 por pagina). Escribe un numero para ver
     # sus resultados otra vez; u = borrar el ultimo; b = borrar todos;
     # Enter = pagina siguiente (o volver al menu en la ultima); p = anterior
     j = 0
@@ -2803,7 +2845,7 @@ def memoria(ut, up):
         lin = []
         for i in ids:
             lin.append(linea_punto(PUNTOS[i], ut))
-        pags = trozos(lin, 4)
+        pags = trozos(lin, LINEAS - 1)      # + la linea de ayuda
         if j >= len(pags):
             j = len(pags) - 1
         for l in pags[j]:
@@ -2998,7 +3040,8 @@ def main():
             print("2 Otra sustancia")
             print("3 Rend. isentropico")
             print("4 Memoria de puntos")
-            print("5 Ver 6 Unid. 7 Salir")
+            print("5 Ver otra vez")
+            print("6 Unidades 7 Salir")
             op = input("Opcion: ")
             if op == "1":
                 break

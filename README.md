@@ -62,14 +62,14 @@ La lista tiene más opciones de las que caben en la pantalla. **EXE (Enter) ense
 3 Oxigeno (O2)
 4 CO
 5 Hidrogeno (H2)
-No. (Ent=mas):
 6 Metano (CH4)
+No. (Ent=mas):
 7 Vapor ideal A-23
 8 Agua y vapor A4-7
 9 Aire humedo psicro
 10 Refrigerantes
-No. (Ent=mas):
 11 Datos tablas 2 a 5
+No. (Ent=mas):
 ```
 
 Los refrigerantes están todos juntos en la opción **10**, que abre otra lista. Con `0` vuelves a la lista de sustancias.
@@ -88,7 +88,7 @@ El programa enseña las variables numeradas. Escribe los números de las que con
 
 ### 4. Resultados
 
-Salen en páginas de 5 líneas, porque la consola de la calculadora no deja subir: **EXE** pasa a la página siguiente y `p` vuelve a la anterior. Los datos que has dado llevan un `*`.
+Salen en páginas de 6 líneas: con la pregunta de abajo son las 7 que caben en la pantalla, y la consola de la calculadora no deja subir. **EXE** pasa a la página siguiente y `p` vuelve a la anterior. Un dato nunca se separa de su segunda línea (por ejemplo, `T = 254.39 K` y `  = -18.7596 C` salen siempre juntas). Los datos que has dado llevan un `*`.
 
 ### 5. Menú después de cada punto
 
@@ -97,7 +97,8 @@ Salen en páginas de 5 líneas, porque la consola de la calculadora no deja subi
 2 Otra sustancia
 3 Rend. isentropico
 4 Memoria de puntos
-5 Ver 6 Unid. 7 Salir
+5 Ver otra vez
+6 Unidades 7 Salir
 ```
 
 | Opción | Qué hace |
@@ -175,6 +176,7 @@ P: 2
 3 Oxigeno (O2)
 4 CO
 5 Hidrogeno (H2)
+6 Metano (CH4)
 No. (Ent=mas): 10
 1 R-134a    2 R-22
 3 R-717 NH3 4 R-12
@@ -194,8 +196,8 @@ T = 254.39 K
   = -18.7596 C
 P = 0.14 MPa*
 x = 1*
-[Ent]sig [p]ant
 v = 0.14015 m3/kg
+[Ent]sig [p]ant
 u = 367.699 kJ/kg
 h = 387.32 kJ/kg
 s = 1.74023 kJ/kgK
@@ -276,7 +278,7 @@ La carpeta `pruebas/` ejecuta el programa en un ordenador con Python 3. Sustituy
 | `test_operaciones.py` | Las operaciones y la memoria de puntos en las entradas |
 | `test_isentropico.py` | El rendimiento isentrópico frente a ejemplos resueltos del Çengel |
 | `test_refrigerantes.py` | R-13 y R-502 frente al cuadernillo y a CoolProp, y una sesión completa por los menús |
-| `test_sesion.py` | Una sesión completa: enseña la pantalla y las líneas de más de 21 caracteres (las de «Cuales (…): 1 2» pasan solo por lo que se escribe; la pregunta sola cabe) |
+| `test_sesion.py` | Una sesión completa: enseña la pantalla, las líneas de más de 21 caracteres (las de «Cuales (…): 1 2» pasan solo por lo que se escribe; la pregunta sola cabe) y las pantallas que no caben en 7 líneas |
 
 Para lanzar una prueba, desde la carpeta del repositorio:
 
@@ -304,7 +306,7 @@ El script `herramientas/genera_r13_r502.py` vuelve a generar los coeficientes de
 La calculadora impone unas reglas que el código tiene que respetar:
 
 - Solo caracteres ASCII: nada de tildes ni «ñ», ni siquiera en los comentarios.
-- Como mucho 21 caracteres por línea de pantalla y páginas de 5 líneas más la pregunta.
+- Como mucho 21 caracteres por línea. La pantalla deja leer 7 líneas: páginas de 6 líneas más la pregunta.
 - Nada de f-strings ni de `eval` (MicroPython de la calculadora).
 
 Antes de pasar una versión nueva a la calculadora, lanza las pruebas y comprueba que los resultados que ya estaban validados no cambian.

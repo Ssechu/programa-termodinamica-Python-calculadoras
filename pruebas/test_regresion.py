@@ -1,6 +1,9 @@
 # Compara el programa viejo y el nuevo con las mismas entradas: los
 # resultados deben ser identicos salvo el titulo (ahora lleva el numero de
 # punto) y, en aire humedo, la linea de P que paso a la ultima pagina.
+# Las lineas se comparan en orden, sin mirar donde cae el cambio de pagina
+# (el viejo tenia paginas de 5 lineas y el nuevo de 6); aparte se comprueba
+# que ninguna pagina nueva pasa de LINEAS ni empieza por una linea "  = ...".
 import sys
 from harness import carga, corre, impresas, PROGRAMA, ANTERIOR
 
@@ -80,6 +83,16 @@ def nuevo_paginas(i, ut, up, ent):
     return nuevo["pags_de"](pt, up), sal, sob, pt
 
 
+def plano(pags):
+    # Todas las lineas de las paginas, en orden
+    return [l for p in pags for l in p]
+
+
+def paginas_bien(pags):
+    # Ninguna pagina pasa de LINEAS lineas ni empieza por una continuacion
+    return all(0 < len(p) <= nuevo["LINEAS"] and p[0][:1] != " " for p in pags)
+
+
 fallos = 0
 for n, (i, ut, up, ent) in enumerate(CASOS):
     pv, sv, sobv = viejo_paginas(i, ut, up, ent)
@@ -111,10 +124,8 @@ for n, (i, ut, up, ent) in enumerate(CASOS):
         if len(esperado) > 21:
             esperado = pid + ": " + ABREV.get(tv, tv)
         ok = pn[0][0] == esperado[:21]
-        pv2 = [p[:] for p in pv]
-        pn2 = [p[:] for p in pn]
-        pv2[0][0] = pn2[0][0] = ""
-        ok = ok and pv2 == pn2
+        ok = ok and plano(pv)[1:] == plano(pn)[1:]
+    ok = ok and paginas_bien(pn)
     if not ok:
         fallos += 1
         print("FALLO", n, i, ent)

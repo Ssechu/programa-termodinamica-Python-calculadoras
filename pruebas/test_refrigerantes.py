@@ -158,7 +158,7 @@ for nom in ESTADOS:
 # 5. Menu: Enter pasa de pagina, "Refrigerantes" abre el submenu, 0 vuelve
 print("5. Menu de sustancias y submenu de refrigerantes")
 cola = ["2", "1",                 # T en C, P en kPa
-        "", "",                   # Enter, Enter: paginas 2 y 3 del menu
+        "", "",                   # Enter, Enter: pagina 2 del menu y vuelta a la 1
         "10", "0",                # Refrigerantes y volver
         "10", "9", "5",           # Refrigerantes, un numero que no existe, R-502
         "1 3", "-20", "1",        # punto 1: vapor saturado a -20 C
@@ -168,10 +168,17 @@ cola = ["2", "1",                 # T en C, P en kPa
         "7", "1"]                 # salir
 pantalla = []
 largas = []     # lineas impresas o preguntas de mas de 21 caracteres
+desde = []      # lineas impresas desde la ultima respuesta
+altas = []      # preguntas que llegan con mas de 7 lineas en pantalla
 
 
 def fake_input(texto=""):
     r = "" if texto == "[Ent]sig [p]ant " else cola.pop(0)
+    # La pantalla deja leer 7 lineas: lo impreso desde la ultima respuesta
+    # mas la pregunta tiene que caber ("Calculando..." puede irse por arriba)
+    if len([l for l in desde if l != "Calculando..."]) + 1 > 7:
+        altas.append(texto)
+    desde[:] = []
     pantalla.append(texto + r)
     if len(texto) > 21:
         largas.append(texto)
@@ -181,6 +188,7 @@ def fake_input(texto=""):
 def fake_print(*a):
     l = " ".join(str(x) for x in a)
     pantalla.append(l)
+    desde.append(l)
     if len(l) > 21:
         largas.append(l)
 
@@ -193,6 +201,8 @@ for l in pantalla:
     print("  |" + l)
 if largas:
     mal("lineas de mas de 21 caracteres: %s" % largas)
+if altas:
+    mal("pantallas de mas de 7 lineas antes de: %s" % altas)
 if cola:
     mal("entradas sin usar: %s" % cola)
 for esperado in ("1 R-134a    2 R-22", "3 R-717 NH3 4 R-12", "5 R-502     6 R-13",
