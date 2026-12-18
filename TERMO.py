@@ -16,9 +16,11 @@
 # PANTALLA: la consola de la fx-CG50 muestra unas 6 lineas y no deja subir
 # mientras espera un dato. Por eso todo sale en paginas de 5 lineas de
 # 21 caracteres como maximo: Enter = pagina siguiente, p = anterior.
+# En los menus largos (sustancias, tablas), Enter = ver mas opciones.
 # AIRE HUMEDO: psicrometria (ASHRAE): T seca, phi, w, T humeda, T rocio, h.
-# REFRIGERANTES R-134a, R-22, R-717 y R-12: ecuaciones de Helmholtz, con la
-# referencia de h y s del cuadernillo. Pareja con T, P o x.
+# REFRIGERANTES R-134a, R-22, R-717, R-12, R-502 y R-13: ecuaciones de
+# Helmholtz, con la referencia de h y s del cuadernillo. Pareja con T, P o x.
+# En el menu de sustancias van juntos: "Refrigerantes" y luego cual.
 # DATOS TABLAS 2 a 5 del cuadernillo: M y punto critico, cp y cv medios
 # con las rectas de la tabla 3, hf, gf y s0 a 298 K, y combustibles.
 # MEMORIA DE PUNTOS: cada punto calculado se guarda con un numero (1, 2,
@@ -86,11 +88,17 @@ GASES = [
     ("Vapor ideal A-23", [("H2O", 1.0)], 18.015, "No vale cerca de sat.", None),
     ("Agua y vapor A4-7", None, 18.015, "", None),
     ("Aire humedo psicro", "PSI", 28.966, "", None),
+    ("Refrigerantes", "REFS", 0, "", None),
+    ("Datos tablas 2 a 5", "TAB", 0, "", None),
+]
+# Submenu de refrigerantes (las ecuaciones estan en REFS, con el mismo nombre)
+REFRIS = [
     ("R-134a", "REF", 102.03, "", None),
     ("R-22", "REF", 86.47, "", None),
     ("R-717 NH3", "REF", 17.03, "", None),
     ("R-12", "REF", 120.91, "", None),
-    ("Datos tablas 2 a 5", "TAB", 0, "", None),
+    ("R-502", "REF", 111.63, "", None),
+    ("R-13", "REF", 104.46, "", None),
 ]
 
 # Unidades de presion: (nombre, factor para pasar a kPa)
@@ -653,8 +661,39 @@ def pide_valor(c, ut, up, etq=None):
 
 
 def elige():
-    # Menu de sustancias: 5 por pagina. Numero, o m para ver mas
-    return GASES[elige_de([g[0] for g in GASES])]
+    # Menu de sustancias: 5 por pagina. Numero, o Enter para ver mas.
+    # "Refrigerantes" abre su propio menu (0 vuelve a la lista general)
+    while True:
+        g = GASES[elige_de([x[0] for x in GASES])]
+        if g[1] != "REFS":
+            return g
+        r = elige_ref()
+        if r is not None:
+            return r
+
+
+def elige_ref():
+    # Todos los refrigerantes en una pantalla, de dos en dos.
+    # Devuelve su fila de REFRIS, o None con 0 (volver)
+    n = len(REFRIS)
+    pre = ""
+    while True:
+        for i in range(0, n, 2):
+            fila = "%-12s" % ("%d %s" % (i + 1, REFRIS[i][0]))
+            if i + 1 < n:
+                fila = fila + "%d %s" % (i + 2, REFRIS[i + 1][0])
+            print(fila.rstrip())
+        print("0 Volver")
+        txt = input(pre + "Refrigerante: ")
+        pre = "?"
+        try:
+            k = int(float(txt))
+        except ValueError:
+            continue
+        if k == 0:
+            return None
+        if 1 <= k <= n:
+            return REFRIS[k - 1]
 
 
 def elige_vars(claves, desc, tvars, minimo):
@@ -1513,7 +1552,15 @@ def pags_psi(pt):
 # Datos: ecuaciones de estado de Helmholtz (coeficientes de CoolProp 8.0.0):
 #  R-134a Tillner-Roth y Baehr (1994), R-22 Kamei et al. (1995),
 #  R-717 (amoniaco) Gao et al. (2023), R-12 Marx et al. (1992).
-# dh, ds: referencia de h y s igual que en el cuadernillo de tablas.
+#  R-13: Platzer et al. (1990), de CoolProp 8.1.0.
+#  R-502 (azeotropo R-22/R-115, 48.8/51.2 % en masa): mezcla de las
+#  ecuaciones de R-22 (Kamei) y R-115 (Lemmon y Span 2016) a composicion
+#  fija, con la temperatura y densidad reductoras, tres terminos de mezcla
+#  y el cp de gas ideal ajustados a la Tabla 11 del cuadernillo. La
+#  saturacion se calcula como en un fluido puro (casi no hay deslizamiento).
+# dh, ds: referencia de h y s igual que en el cuadernillo de tablas
+#  (R-502: h' = 500 kJ/kg y s' = 1 kJ/kgK a 0 C, como la Tabla 11;
+#  R-13: la de su hoja, origen en liquido saturado a -123.15 C).
 REFS = {}
 REFS["R-134a"] = {
     "Tc": 374.18, "rc": 508.000000007, "R": 0.0814888564372, "Pc": 4059.27637379,
@@ -1648,6 +1695,96 @@ REFS["R-717 NH3"] = {
         (1, 0.07749072839, 1, 4, 22.68, 0.9576, 993.85, 1.05277),
         (2, -1.6909858, 1, 4.3315, -2.8452, 0.4478, 0.3696, 1.108, 1.244),
         (2, 0.93739074, 1, 4.015, -2.8342, 0.44689, 0.2962, 1.313, 0.6826),
+    ]}
+REFS["R-502"] = {
+    "Tc": 355.485613073, "rc": 570.7522, "R": 0.0744840712707, "Pc": 4080.48965849,
+    "Tmin": 183.15, "Tmax": 450, "pmax": 20000, "dh": 537.35048669, "ds": 0.925812803049,
+    "a0": [(1, 2.6429284557, 0), (0, -0.0135114288513, -1), (2, 0.629994467194, 12.2432788837), (2, 0.629994467194, 5.44370581772), (2, 0.629994467194, 5.31014277535), (2, 0.629994467194, 4.76779587604), (2, 0.629994467194, 4.51685925099), (2, 0.629994467194, 3.27027085555), (2, 0.629994467194, 2.41222949246), (2, 0.629994467194, 1.70394063142), (2, 0.629994467194, 1.49347765557), (2, 2.6425795153, 0.812972422434), (2, 3.92575870307, 3.65978242763)],
+    "anc": ([-7.13840768958, 1.35295768935, 2.08617839356, -6.25120885193, 6.274753484, -11.5648083027, 16.694329213], [1, 1.5, 2, 2.5, 3.5, 5, 7],
+            [-0.0931084777366, 2.08693934075, 0.0110564314578, 0.488156734263, 0.139762144572, -0.621534789265, 49.9468083211], [0, 0.333333333333, 0.666666666667, 1, 1.66666666667, 5.33333333333, 14.3333333333],
+            [0.00223060639963, -1.63903956845, -3.13572954385, 1.7382748601, -6.42163844433, -14.8911787429, -37.9246133557, 111.441173812], [0, 0.333333333333, 0.666666666667, 1, 1.33333333333, 3, 6.16666666667, 11.8333333333]),
+    "ar": [
+        (0, 0.04409007902, 1, -1, 0),
+        (0, 15.7265453052, 1, 1.75, 0),
+        (0, -125.763891679, 1, 2.25, 0),
+        (0, 217.241387508, 1, 2.5, 0),
+        (0, -138.264029749, 1, 2.75, 0),
+        (0, 30.2145198836, 1, 3, 0),
+        (0, 0.00663553066546, 1, 5.5, 0),
+        (0, 0.368549914269, 2, 1.5, 0),
+        (0, -0.429541571107, 2, 1.75, 0),
+        (0, 0.175324043441, 2, 3.5, 0),
+        (0, 0.0785496621185, 3, 1, 0),
+        (0, -0.00694931426595, 3, 4.5, 0),
+        (0, -0.0394193469172, 4, 1.5, 0),
+        (0, 0.00611782379918, 5, 0.5, 0),
+        (0, -0.000250412996913, 6, 4.5, 0),
+        (0, 0.000464616320089, 7, 1, 0),
+        (0, 0.000194284787977, 7, 4, 0),
+        (0, 5.35506420857e-06, 7, 5, 0),
+        (0, -6.97253912739e-05, 8, -0.5, 0),
+        (0, -4.35079194171e-05, 8, 3.5, 0),
+        (0, 0.144176003671, 2, 5, 2),
+        (0, -0.116351222002, 2, 7, 2),
+        (0, 0.00219900419873, 2, 12, 2),
+        (0, -2.58385769246e-05, 2, 15, 2),
+        (0, 0.0122210778398, 3, 3.5, 3),
+        (0, -0.0220190048292, 4, 3.5, 2),
+        (0, 0.0191869527029, 4, 8, 2),
+        (0, 1.49810327934e-06, 4, 15, 2),
+        (0, -0.00486439376692, 4, 25, 4),
+        (0, 0.0213754156212, 6, 3, 2),
+        (0, -0.00245759750049, 6, 9, 2),
+        (0, 0.00318816056937, 6, 19, 4),
+        (0, -0.00350668924632, 8, 2, 2),
+        (0, 0.00115592878221, 8, 7, 2),
+        (0, -0.001042340083, 8, 13, 4),
+        (0, 0.446563754457, 1, 0.25, 0),
+        (0, -1.30168292063, 1, 1.25, 0),
+        (0, 0.273285261864, 1, 1.5, 0),
+        (0, 0.0421644438118, 3, 0.25, 0),
+        (0, 0.000160684847584, 7, 0.875, 0),
+        (0, 0.360512974185, 1, 2.375, 1),
+        (0, 0.416308863695, 2, 2, 1),
+        (0, -0.0078770577055, 5, 2.125, 1),
+        (0, -0.228323495725, 1, 3.5, 2),
+        (0, 0.00597387632892, 1, 6.5, 2),
+        (0, -0.0537238053429, 4, 4.75, 2),
+        (0, -0.00930508153967, 2, 12.5, 3),
+        (0, -0.0121193770574, 1, 3, 0),
+        (0, 0.00130674209205, 2, 5, 0),
+        (0, 0.0004090694117, 3, 2, 0),
+    ]}
+REFS["R-13"] = {
+    "Tc": 303.049905634, "rc": 587.158388271, "R": 0.0795959180157, "Pc": 3973.10904475,
+    "Tmin": 150, "Tmax": 450, "pmax": 50000, "dh": 120.133951688, "ds": 0.277291826999,
+    "a0": [(1, 1.4766458, 0), (0, -2.73870275743, -1), (0, -0.335910228702, -2), (0, 0.19902262058, -3), (0, -0.0266525028432, -4)],
+    "anc": ([-6.85763097636, 1.60806986127, 0.228653007143, -2.49307780959, 1.08432923627, -2.93987917415, -0.419587372332], [1, 1.5, 2, 2.5, 3.5, 5, 7],
+            [-0.0659269840708, 1.42336083206, 2.49253419816, -2.57152363027, 1.64703258363, -1.65659610846, 267.234976268], [0, 0.333333333333, 0.666666666667, 1, 1.66666666667, 5.33333333333, 14.3333333333],
+            [-0.00185541932434, -0.799267104544, -7.10083218879, 9.82398361856, -11.991352288, -11.7890670601, -45.0565718253, -5.46574497286], [0, 0.333333333333, 0.666666666667, 1, 1.33333333333, 3, 6.16666666667, 11.8333333333]),
+    "ar": [
+        (0, 0.767969672482, 1, 0, 0),
+        (0, -1.95451794958, 1, 1, 0),
+        (0, 0.942062060875, 1, 2, 0),
+        (0, -1.07818277321, 1, 3, 0),
+        (0, 0.116735301716, 1, 4, 0),
+        (0, 0.232418853086, 2, 0, 0),
+        (0, -0.409021275277, 2, 1, 0),
+        (0, 0.379406750203, 2, 2, 0),
+        (0, -0.0634309328999, 3, 0, 0),
+        (0, 0.174275016805, 3, 1, 0),
+        (0, 0.0556124433027, 4, 0, 0),
+        (0, -0.156508971946, 4, 1, 0),
+        (0, 0.0262522835189, 5, 1, 0),
+        (0, -0.621097536049, 0, 3, 0),
+        (0, 0.780625640221, 0, 4, 0),
+        (0, -0.131471644856, 0, 5, 0),
+        (0, -0.0402372517993, 2, 3, 2),
+        (0, 0.437453570185, 2, 4, 2),
+        (0, -0.448060571105, 2, 5, 2),
+        (0, 0.621097536049, 0, 3, 2),
+        (0, -0.780625640221, 0, 4, 2),
+        (0, 0.131471644856, 0, 5, 2),
     ]}
 
 
@@ -2294,15 +2431,16 @@ T4 = [
 
 
 def elige_de(nombres):
-    # Menu numerado de 5 en 5 (m = ver mas). Devuelve el indice elegido
+    # Menu numerado de 5 en 5 (Enter = ver mas; tambien vale m).
+    # Devuelve el indice elegido
     pag = 0
     pre = ""
     while True:
         for i in range(pag * LINEAS, min(pag * LINEAS + LINEAS, len(nombres))):
             print("%d %s" % (i + 1, nombres[i]))
-        txt = input(pre + "No. (m=mas): ")
+        txt = input(pre + "No. (Ent=mas): ")
         pre = ""
-        if txt == "m":
+        if txt == "" or txt == "m":
             pag = pag + 1
             if pag * LINEAS >= len(nombres):
                 pag = 0

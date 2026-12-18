@@ -7,7 +7,10 @@ from harness import carga, corre, impresas, PROGRAMA, ANTERIOR
 viejo = carga(ANTERIOR)
 nuevo = carga(PROGRAMA)
 G = viejo["GASES"]
-GN = nuevo["GASES"]
+# En el programa nuevo los refrigerantes estan en un submenu (REFRIS)
+GN = {}
+for g in nuevo["GASES"] + nuevo["REFRIS"]:
+    GN[g[0]] = g
 ABREV = nuevo["ABREV"]
 
 # (indice de sustancia 1.., ut, up, entradas)
@@ -61,7 +64,7 @@ def viejo_paginas(i, ut, up, ent):
 
 
 def nuevo_paginas(i, ut, up, ent):
-    g = GN[i - 1]
+    g = GN[G[i - 1][0]]
     if g[1] is None:
         f, a = nuevo["agua"], (g, ut, up)
     elif g[1] == "PSI":
