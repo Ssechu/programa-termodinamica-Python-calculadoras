@@ -1,0 +1,3 @@
+# Archivos que genera Python al ejecutar las pruebas
+__pycache__/
+*.pyc
