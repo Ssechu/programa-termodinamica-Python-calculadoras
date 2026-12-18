@@ -1,0 +1,1 @@
+# programa-termodinamica-casio-fx-CG50-MicroPython
