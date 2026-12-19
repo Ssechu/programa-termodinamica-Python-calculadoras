@@ -1,4 +1,4 @@
-# Termodinámica en la Casio fx-CG50 (MicroPython)
+# Termodinámica en calculadoras programables como la fx-CG50
 
 `TERMO.py` es un programa para la aplicación Python de la Casio fx-CG50. Eliges la sustancia, das los datos que conoces (normalmente dos) y calcula el resto de propiedades del estado.
 
